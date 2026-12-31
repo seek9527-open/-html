@@ -27,19 +27,14 @@
     background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0))}
   @keyframes blRise{0%{transform:translateY(0) translateX(0)}100%{transform:translateY(-130vh) translateX(var(--sway))}}
   #scene3d{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;
-    perspective:900px;perspective-origin:50% 45%;transform-style:preserve-3d;opacity:0;transition:opacity 1.2s ease}
+    perspective:900px;perspective-origin:50% 46%;transform-style:preserve-3d;opacity:0;transition:opacity 1.2s ease}
   body.party #scene3d{opacity:1}
-  #textLayer{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+  #textLayer{position:absolute;inset:0;transform-style:preserve-3d}
   .ph{position:absolute;left:50%;top:50%;font-weight:700;letter-spacing:.04em;line-height:1;
-    white-space:nowrap;color:#ff6b99;transform-origin:50% 50%;
+    white-space:nowrap;color:#ff6b99;opacity:0;
     text-shadow:0 1px 0 rgba(255,190,215,.5),0 2px 0 rgba(235,100,150,.45),0 3px 0 rgba(190,55,105,.4),
       0 6px 14px rgba(0,0,0,.55),0 0 20px rgba(255,70,130,.5),0 0 46px rgba(255,40,110,.25);
-    filter:blur(var(--bl,0px));opacity:0;backface-visibility:hidden;animation:phFloat 6s ease-in-out forwards;will-change:transform,opacity}
-  @keyframes phFloat{
-    0%{opacity:0;transform:translate3d(var(--tx),var(--ty),var(--z)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz)) scale(.94)}
-    12%{opacity:var(--op)}
-    78%{opacity:var(--op)}
-    100%{opacity:0;transform:translate3d(var(--tx),calc(var(--ty) - var(--rise)),var(--z)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz)) scale(1.04)}}
+    will-change:transform,opacity}
   #hud{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;
     justify-content:center;pointer-events:none;text-align:center;transition:opacity .9s ease}
   #hud.off{opacity:0}
@@ -66,7 +61,7 @@
   const fwCv = document.getElementById('fireworks'), fc = fwCv.getContext('2d');
   let W = 0, H = 0;
   const isMobile = () => Math.min(innerWidth, innerHeight) < 600;
-  const SPIN = (() => { const m = /[?&]spin=(\d+(?:\.\d+)?)/.exec(location.search); return m ? Math.max(0, Number(m[1])) : 10; })();
+  const SPIN = (() => { const m = /[?&]spin=(\d+(?:\.\d+)?)/.exec(location.search); return m ? Math.max(0, Number(m[1])) : 24; })();
   function resize() { W = innerWidth; H = innerHeight; starsCv.width = W; starsCv.height = H; fwCv.width = W; fwCv.height = H; }
   resize(); addEventListener('resize', resize);
 
@@ -88,40 +83,48 @@
     blobWrap.appendChild(b);
   }
 
-  // ---------------- 满屏飘字（3D 透视 + 上浮渐隐 + 重生） ----------------
+  // ---------------- 龙卷风文字场 ----------------
   let WORDS = ['跨年快乐', '新年快乐', '2027年', '时间在倒数', '你在左右', '新年零点', '幸福起点', '岁岁平安', '平安喜乐', '万事胜意'];
-  const PERS = 900;
+  const PH_COLORS = ['#ff6b99', '#ff9eb5', '#ffb3c6', '#ffd6e0'];
   const textLayer = document.getElementById('textLayer');
-  function floatPhrase(xPct, yPct) {
-    if (textLayer.childElementCount > 72) return;
+  const phrases = [];
+  function makePhrase() {
     const el = document.createElement('div');
     el.className = 'ph';
-    el.textContent = pick(WORDS);
-    const z = rand(-1250, 380);
-    const s = PERS / (PERS - z);
-    const base = Math.max(320, Math.min(W, 1400));
-    const r = Math.random();
-    let fs, op;
-    if (r < 0.20) { fs = rand(0.085, 0.16) * base; op = rand(0.6, 0.95); }
-    else if (r < 0.55) { fs = rand(0.03, 0.07) * base; op = rand(0.45, 0.85); }
-    else { fs = Math.max(13, rand(0.013, 0.028) * base); op = rand(0.35, 0.9); }
-    if (s < 0.7) { op *= 0.55; el.style.setProperty('--bl', rand(1.0, 1.8).toFixed(1) + 'px'); }
-    else if (s < 1.0) { op *= 0.8; el.style.setProperty('--bl', rand(0.2, 0.6).toFixed(1) + 'px'); }
-    el.style.fontSize = (fs / s).toFixed(1) + 'px';
-    el.style.color = pick(['#ff6b99', '#ff9eb5', '#ffb3c6', '#ffd6e0']);
-    const txp = (xPct === undefined ? rand(-0.56, 0.56) : (xPct / 100 - 0.5)) * W;
-    const typ = (yPct === undefined ? rand(-0.46, 0.46) : (yPct / 100 - 0.5)) * H;
-    el.style.setProperty('--tx', txp.toFixed(0) + 'px');
-    el.style.setProperty('--ty', typ.toFixed(0) + 'px');
-    el.style.setProperty('--z', z.toFixed(0) + 'px');
-    el.style.setProperty('--rise', rand(6, 16).toFixed(1) + 'vh');
-    el.style.setProperty('--ry', rand(-16, 16).toFixed(1) + 'deg');
-    el.style.setProperty('--rx', rand(-10, 10).toFixed(1) + 'deg');
-    el.style.setProperty('--rz', rand(-16, 16).toFixed(1) + 'deg');
-    el.style.setProperty('--op', op.toFixed(2));
-    el.style.animationDuration = rand(4500, 8500).toFixed(0) + 'ms';
     textLayer.appendChild(el);
-    el.addEventListener('animationend', () => el.remove());
+    const p = { el, theta0: rand(0, Math.PI * 2), u0: Math.random(), speed: rand(0.06, 0.14),
+      tilt: rand(-12, 12), fsBase: rand(16, 34), op: rand(0.55, 0.95), lastU: 0 };
+    p.born = performance.now() - p.u0 / p.speed * 1000;
+    el.textContent = pick(WORDS);
+    el.style.color = pick(PH_COLORS);
+    phrases.push(p);
+  }
+  function buildTornado() {
+    textLayer.innerHTML = ''; phrases.length = 0;
+    const n = isMobile() ? 40 : 72;
+    for (let i = 0; i < n; i++) makePhrase();
+  }
+  function updateTornado(t) {
+    const A = t * SPIN / 1000 * Math.PI / 180;
+    const base = Math.min(W, H);
+    const rMin = base * 0.06, rMax = base * 0.46;
+    for (let i = 0; i < phrases.length; i++) {
+      const p = phrases[i];
+      const age = (t - p.born) / 1000;
+      const u = (p.u0 + age * p.speed) % 1;
+      if (u < p.lastU) { p.el.textContent = pick(WORDS); p.el.style.color = pick(PH_COLORS); }
+      p.lastU = u;
+      const r = (rMin + (rMax - rMin) * Math.pow(u, 1.25)) * (1 + 0.05 * Math.sin(t / 800 + p.theta0 * 4));
+      const ang = p.theta0 + A;
+      const x = r * Math.sin(ang);
+      const z = r * Math.cos(ang);
+      const y = (0.5 - u) * H * 0.86;
+      const fade = Math.min(u / 0.12, 1) * Math.min((1 - u) / 0.15, 1);
+      const fs = p.fsBase * (0.55 + 0.6 * u);
+      p.el.style.fontSize = fs.toFixed(1) + 'px';
+      p.el.style.opacity = (fade * p.op).toFixed(3);
+      p.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) translate(-50%,-50%) rotateZ(' + p.tilt.toFixed(1) + 'deg)';
+    }
   }
 
   // ---------------- 气球 ----------------
@@ -163,12 +166,6 @@
     rockets.push(new Rocket(px, rand(H * 0.16, H * 0.42), pick(FW_COLORS)));
   }
 
-  // ---------------- 视差 ----------------
-  let tx = 0, ty = 0, px = 0, py = 0;
-  function point(x, y) { tx = Math.max(-1, Math.min(1, (x - innerWidth / 2) / (innerWidth / 2))); ty = Math.max(-1, Math.min(1, (y - innerHeight / 2) / (innerHeight / 2))); }
-  addEventListener('pointermove', e => point(e.clientX, e.clientY));
-  addEventListener('touchmove', e => { const t = e.touches[0]; if (t) point(t.clientX, t.clientY); }, { passive: true });
-
   // ---------------- 倒数 / 归零切换 ----------------
   const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
   const TEST = /[?&]test=1/.test(location.search);
@@ -177,22 +174,19 @@
   const pad = n => String(n).padStart(2, '0');
   function fmt(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec); }
-  let zeroed = false, storm = null, balloonsTimer = null;
+  let zeroed = false, balloonsTimer = null;
   function startParty() {
     zeroed = true;
     document.body.classList.add('party');
     hudEl.classList.add('off'); tipEl.style.opacity = '0';
     setTimeout(() => { hudEl.style.display = 'none'; tipEl.style.display = 'none'; }, 1000);
+    buildTornado();
     launch(W * 0.22); launch(W * 0.5); launch(W * 0.78);
-    for (let i = 0; i < 26; i++) setTimeout(() => floatPhrase(), i * 55);
     for (let i = 0; i < 3; i++) spawnBalloon();
-    storm = setInterval(() => floatPhrase(), 125);
     balloonsTimer = setInterval(() => { if (balLayer.childElementCount < 9) spawnBalloon(); }, 1400);
   }
-  addEventListener('pointerdown', e => {
-    launch(e.clientX);
-    if (zeroed) for (let i = 0; i < 3; i++) floatPhrase((e.clientX / Math.max(W, 1) * 100) + rand(-6, 6), (e.clientY / Math.max(H, 1) * 100) + rand(-6, 6));
-  });
+  addEventListener('pointerdown', e => launch(e.clientX));
+  addEventListener('resize', () => { if (zeroed) buildTornado(); });
 
   // ---------------- 主循环 ----------------
   let nextAuto = performance.now() + 900;
@@ -209,11 +203,7 @@
     for (let i = sparks.length - 1; i >= 0; i--) { if (!sparks[i].update()) sparks.splice(i, 1); else sparks[i].draw(); }
     fc.globalAlpha = 1;
 
-    if (zeroed) {
-      py += (ty - py) * 0.08;
-      const ang = (t * SPIN / 1000) % 360;
-      textLayer.style.transform = 'rotateY(' + ang.toFixed(2) + 'deg) rotateX(' + (-py * 6).toFixed(2) + 'deg)';
-    }
+    if (zeroed) updateTornado(t);
 
     const remain = TEST ? -1 : TARGET - Date.now();
     if (remain > 0) { cdEl.textContent = fmt(remain); }
