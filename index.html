@@ -106,12 +106,12 @@
   function makePhrase() {
     const u0 = Math.random(), speed = rand(0.06, 0.14);
     phrases.push({ si: (Math.random() * sprites.length) | 0, theta0: rand(0, TAU), u0, speed,
-      tilt: rand(-12, 12) * Math.PI / 180, fsBase: rand(16, 34), op: rand(0.55, 0.95), lastU: u0,
+      tilt: rand(-12, 12) * Math.PI / 180, fsBase: rand(15, 30), op: rand(0.5, 0.88), lastU: u0,
       born: performance.now() - u0 / speed * 1000, z: 0, px: 0, py: 0, pers: 1, fade: 0, fs: 20 });
   }
   function buildTornado() {
     phrases.length = 0;
-    const n = isMobile() ? 34 : 60;
+    const n = isMobile() ? 24 : 42;
     for (let i = 0; i < n; i++) makePhrase();
   }
   function drawTornado(t) {
@@ -193,7 +193,7 @@
   const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
   const TEST = /[?&]test=1/.test(location.search);
   const TARGET = CD_SEC ? Date.now() + Math.max(1, Number(CD_SEC[1])) * 1000 : new Date('2027-01-01T00:00:00+08:00').getTime();
-  const hudEl = document.getElementById('hud'), cdEl = document.getElementById('cd'), tipEl = document.getElementById('tip');
+  const hudEl = document.getElementById('hud'), cdEl = document.getElementById('cd'), tipEl = document.getElementById('tip'), subEl = document.getElementById('sub');
   const pad = n => String(n).padStart(2, '0');
   function fmt(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec); }
@@ -201,8 +201,9 @@
   function startParty() {
     zeroed = true;
     document.body.classList.add('party');
-    hudEl.classList.add('off'); tipEl.style.opacity = '0';
-    setTimeout(() => { hudEl.style.display = 'none'; tipEl.style.display = 'none'; }, 1000);
+    tipEl.style.opacity = '0';
+    cdEl.textContent = '00:00:00';
+    subEl.textContent = '2027 · 新年快乐';
     buildTornado();
     launch(W * 0.22); launch(W * 0.5); launch(W * 0.78);
     for (let i = 0; i < 3; i++) spawnBalloon();
