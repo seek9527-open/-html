@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 · 跨年</title>
+<style>
+  html,body{margin:0;height:100%;background:#05060d;overflow:hidden;user-select:none;
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;pointer-events:none;text-align:center}
+  #cd{font-size:clamp(30px,7vw,80px);letter-spacing:.1em;color:#ffe3f1;
+    text-shadow:0 0 24px #ff7fc0;font-variant-numeric:tabular-nums}
+  #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
+  #big{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(36px,9vw,110px);font-weight:700;letter-spacing:.08em;color:#fff;
+    text-shadow:0 0 30px #ff9ad4,0 0 80px #ff5fb0;opacity:0;transition:opacity 1.4s;pointer-events:none}
+  #big.show{opacity:1}
+  #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
+    opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="cd">--:--:--</div>
+  <div id="sub">距 2027 还有</div>
+</div>
+<div id="big">新年快乐</div>
+<div id="tip">点一下屏幕 → 放一发</div>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0;
+  const resize = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; };
+  resize(); addEventListener('resize', resize);
+
+  const TARGET = new Date('2027-01-01T00:00:00+08:00').getTime();
+  const hud = document.getElementById('hud');
+  const cdEl = document.getElementById('cd');
+  const bigEl = document.getElementById('big');
+  const tipEl = document.getElementById('tip');
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const rockets = [];
+  const sparks = [];
+  let zeroed = false;
+
+  class Spark {
+    constructor(x, y, vx, vy, hue) {
+      this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+      this.hue = hue; this.life = 1; this.decay = rand(0.008, 0.02);
+    }
+    update() {
+      this.x += this.vx; this.y += this.vy;
+      this.vx *= 0.985; this.vy = this.vy * 0.985 + 0.045;
+      this.life -= this.decay;
+      return this.life > 0;
+    }
+    draw() {
+      ctx.globalAlpha = Math.max(this.life, 0);
+      ctx.fillStyle = 'hsl(' + this.hue + ',100%,' + (50 + this.life * 30) + '%)';
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 1.6 * this.life + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  class Rocket {
+    constructor(x, targetY, hue) {
+      this.x = x; this.y = H + 6;
+      this.ty = targetY; this.hue = hue;
+      this.vy = -(H - targetY) / rand(50, 80);
+      this.trail = [];
+    }
+    update() {
+      this.y += this.vy;
+      this.vy += 0.055;
+      this.trail.push([this.x, this.y]);
+      if (this.trail.length > 7) this.trail.shift();
+      if (this.y <= this.ty || this.vy >= 0) { explode(this.x, this.y, this.hue); return false; }
+      return true;
+    }
+    draw() {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'hsl(' + this.hue + ',100%,85%)';
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'hsla(' + this.hue + ',100%,70%,.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (this.trail.length) {
+        ctx.moveTo(this.trail[0][0], this.trail[0][1]);
+        for (let i = 1; i < this.trail.length; i++) ctx.lineTo(this.trail[i][0], this.trail[i][1]);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function explode(x, y, hue) {
+    const n = 80 + Math.floor(Math.random() * 70);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.pow(Math.random(), 0.55) * rand(1.2, 5.2);
+      sparks.push(new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue + rand(-28, 28)));
+    }
+  }
+
+  function launch(x, hue) {
+    const px = (x === undefined) ? rand(W * 0.12, W * 0.88) : x;
+    rockets.push(new Rocket(px, rand(H * 0.10, H * 0.42), (hue === undefined) ? rand(0, 360) : hue));
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmt(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor(s % 86400 / 3600);
+    const m = Math.floor(s % 3600 / 60);
+    const sec = s % 60;
+    return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
+  }
+
+  function finale() {
+    let n = 26;
+    const id = setInterval(() => {
+      launch();
+      if (--n <= 0) clearInterval(id);
+    }, 190);
+    launch(W / 2, 330);
+  }
+
+  addEventListener('pointerdown', e => launch(e.clientX));
+
+  let last = performance.now();
+  let nextAuto = performance.now() + 900;
+  function frame(t) {
+    last = t;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(5,6,13,0.20)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      if (!rockets[i].update()) rockets.splice(i, 1); else rockets[i].draw();
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      if (!sparks[i].update()) sparks.splice(i, 1); else sparks[i].draw();
+    }
+    ctx.globalAlpha = 1;
+
+    const remain = TARGET - Date.now();
+    if (remain > 0) {
+      cdEl.textContent = fmt(remain);
+      if (t > nextAuto) { launch(); nextAuto = t + rand(1600, 3200); }
+    } else if (!zeroed) {
+      zeroed = true;
+      hud.style.display = 'none';
+      tipEl.style.display = 'none';
+      bigEl.classList.add('show');
+      finale();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
