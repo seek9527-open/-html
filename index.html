@@ -17,16 +17,31 @@
     perspective:1000px;perspective-origin:50% 50%;transform-style:preserve-3d}
   #textLayer{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
   #textLayer span{position:absolute;left:50%;top:50%;font-weight:300;letter-spacing:.06em;line-height:1;
-    white-space:nowrap;color:#ff9eb5;text-shadow:0 0 20px rgba(255,150,180,.8);will-change:transform}
+    white-space:nowrap;color:#ff9eb5;text-shadow:0 0 20px rgba(255,150,180,.8);opacity:0;
+    will-change:transform,opacity}
+  @keyframes flowUp{
+    0%{opacity:0;transform:translate3d(var(--x),calc(var(--y) + var(--d)),var(--z)) translate(-50%,-50%)}
+    16%{opacity:var(--op)}
+    68%{opacity:var(--op)}
+    100%{opacity:0;transform:translate3d(var(--x),calc(var(--y) - var(--d)),var(--z)) translate(-50%,-50%)}}
+  @keyframes flowDown{
+    0%{opacity:0;transform:translate3d(var(--x),calc(var(--y) - var(--d)),var(--z)) translate(-50%,-50%)}
+    16%{opacity:var(--op)}
+    68%{opacity:var(--op)}
+    100%{opacity:0;transform:translate3d(var(--x),calc(var(--y) + var(--d)),var(--z)) translate(-50%,-50%)}}
   #fireworks{position:fixed;inset:0;display:block;z-index:3;pointer-events:none}
-  #hud{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:4;pointer-events:none;
-    color:#ffd6e0;font-size:13px;letter-spacing:.14em;text-shadow:0 0 12px rgba(255,120,160,.6);opacity:.8}
-  #actions{position:fixed;left:0;right:0;bottom:40px;z-index:4;display:flex;justify-content:center;gap:14px}
+  #hud{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;pointer-events:none;text-align:center;transition:opacity .9s ease}
+  #hud.off{opacity:0}
+  #cd{font-size:clamp(30px,7vw,80px);letter-spacing:.1em;color:#ffe3f1;font-weight:300;
+    text-shadow:0 0 24px #ff7fc0;font-variant-numeric:tabular-nums}
+  #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
+  #actions{position:fixed;left:0;right:0;bottom:40px;z-index:5;display:flex;justify-content:center;gap:14px}
   #actions button{pointer-events:auto;cursor:pointer;border:none;border-radius:999px;padding:13px 26px;
     font-size:15px;color:#fff;font-family:inherit;letter-spacing:.04em}
   #btnCustom{background:rgba(30,30,30,.8);border:1px solid rgba(255,255,255,.16) !important}
   #btnGen{background:linear-gradient(135deg,#ff8c5a,#ff6b35)}
-  #music{position:fixed;top:16px;right:16px;z-index:4;width:40px;height:40px;border-radius:50%;
+  #music{position:fixed;top:16px;right:16px;z-index:5;width:40px;height:40px;border-radius:50%;
     border:2px solid rgba(255,255,255,.85);background:rgba(0,0,0,.25);color:#fff;font-size:18px;
     display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;user-select:none}
   #music.on{background:rgba(255,150,180,.35);box-shadow:0 0 16px rgba(255,120,160,.6)}
@@ -37,7 +52,7 @@
 <div id="blobs"></div>
 <div id="scene3d"><div id="textLayer"></div></div>
 <canvas id="fireworks"></canvas>
-<div id="hud">距 2027 还有 <span id="cd">--:--:--</span></div>
+<div id="hud"><div id="cd">--:--:--</div><div id="sub">距 2027 还有</div></div>
 <div id="actions">
   <button id="btnCustom">✨ 定制内容</button>
   <button id="btnGen">🚀 直接生成</button>
@@ -71,25 +86,34 @@
     blobWrap.appendChild(b);
   }
 
-  // ---------------- 3D 文字场 ----------------
+  // ---------------- 3D 文字场（流动：上下飘 + 渐变消失 + 重生） ----------------
   let WORDS = ['新年快乐', '跨年夜快乐', '你在左右', '时间在倒数', '新年零点', '幸福起点', '岁岁平安', '2027年'];
   const TEXT_COLORS = ['#ff9eb5', '#ffb3c6', '#ffd6e0'];
   const textLayer = document.getElementById('textLayer');
+  function spawnPhrase(el) {
+    el.textContent = pick(WORDS);
+    const z = rand(-800, 400);
+    const t = (z + 800) / 1200;                     // 0 远 ~ 1 近
+    el.style.fontSize = (14 + t * 34).toFixed(1) + 'px';   // 远处 14px，近处 48px
+    el.style.color = pick(TEXT_COLORS);
+    el.style.setProperty('--x', ((Math.random() - 0.5) * innerWidth).toFixed(0) + 'px');
+    el.style.setProperty('--y', ((Math.random() - 0.5) * innerHeight).toFixed(0) + 'px');
+    el.style.setProperty('--z', z.toFixed(0) + 'px');
+    el.style.setProperty('--d', rand(7, 22).toFixed(1) + 'vh');
+    el.style.setProperty('--op', (0.35 + 0.65 * t).toFixed(2));
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    const dur = rand(6000, 12000).toFixed(0);
+    el.style.animation = (Math.random() < 0.5 ? 'flowUp ' : 'flowDown ') + dur + 'ms linear forwards';
+  }
   function buildField() {
     textLayer.innerHTML = '';
     const n = isMobile() ? 40 : 72;
     for (let i = 0; i < n; i++) {
       const sp = document.createElement('span');
-      sp.textContent = pick(WORDS);
-      const z = rand(-800, 400);
-      const t = (z + 800) / 1200;                    // 0 远 ~ 1 近
-      sp.style.fontSize = (14 + t * 34).toFixed(1) + 'px';   // 远处 14px，近处 48px
-      sp.style.color = pick(TEXT_COLORS);
-      sp.style.opacity = (0.35 + 0.65 * t).toFixed(2);
-      const x = (Math.random() - 0.5) * innerWidth;   // -50vw ~ 50vw
-      const y = (Math.random() - 0.5) * innerHeight;  // -50vh ~ 50vh
-      sp.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) translate(-50%,-50%)';
+      sp.addEventListener('animationend', () => spawnPhrase(sp));
       textLayer.appendChild(sp);
+      spawnPhrase(sp);
     }
   }
   function resize() {
@@ -164,8 +188,9 @@
     }
   });
 
-  // ---------------- 倒计时（零点后自动隐藏） ----------------
+  // ---------------- 大倒数（零点后淡出隐藏） ----------------
   const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
+  const TEST = /[?&]test=1/.test(location.search);
   const TARGET = CD_SEC ? Date.now() + Math.max(1, Number(CD_SEC[1])) * 1000 : new Date('2027-01-01T00:00:00+08:00').getTime();
   const hudEl = document.getElementById('hud'), cdEl = document.getElementById('cd');
   const pad = n => String(n).padStart(2, '0');
@@ -173,6 +198,13 @@
     const s = Math.max(0, Math.floor(ms / 1000));
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
+  }
+  let zeroed = false;
+  function onZero() {
+    zeroed = true;
+    hudEl.classList.add('off');
+    setTimeout(() => { hudEl.style.display = 'none'; }, 1000);
+    launch(W * 0.22); launch(W * 0.5); launch(W * 0.78);
   }
 
   // ---------------- 主循环 ----------------
@@ -220,13 +252,16 @@
     const sway = 5 * Math.sin(t * Math.PI * 2 / 8000);
     textLayer.style.transform = 'rotateY(' + (px * 15 + sway).toFixed(2) + 'deg) rotateX(' + (-py * 15).toFixed(2) + 'deg)';
 
-    // 倒计时
-    const remain = TARGET - Date.now();
-    if (remain > 0) { hudEl.style.display = 'block'; cdEl.textContent = fmt(remain); }
-    else if (hudEl.style.display !== 'none') { hudEl.style.display = 'none'; }
+    // 倒数
+    const remain = TEST ? -1 : TARGET - Date.now();
+    if (remain > 0) {
+      cdEl.textContent = fmt(remain);
+    } else if (!zeroed) {
+      onZero();
+    }
 
-    // 自动烟花 1.5~3s
-    if (t > nextAuto) { launch(); nextAuto = t + rand(1500, 3000); }
+    // 自动烟花：零点前 1.5~3s，零点后 0.7~1.7s
+    if (t > nextAuto) { launch(); nextAuto = t + (zeroed ? rand(700, 1700) : rand(1500, 3000)); }
 
     requestAnimationFrame(frame);
   }
