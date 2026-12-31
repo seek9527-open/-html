@@ -46,7 +46,9 @@
   const resize = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; };
   resize(); addEventListener('resize', resize);
 
-  const TARGET = new Date('2027-01-01T00:00:00+08:00').getTime();
+  // ?cd=10 → 倒计时缩短到 10 秒，用来看倒计时结束的转场；不加参数就是真跨年
+  const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
+  const TARGET = CD_SEC ? Date.now() + Math.max(1, Number(CD_SEC[1])) * 1000 : new Date('2027-01-01T00:00:00+08:00').getTime();
   const TEST = /[?&]test=1/.test(location.search);
   const hud = document.getElementById('hud');
   const cdEl = document.getElementById('cd');
