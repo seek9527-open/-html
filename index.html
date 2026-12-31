@@ -48,12 +48,6 @@
   #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
   #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
     opacity:.55;pointer-events:none;transition:opacity .8s;z-index:4}
-  #music{position:fixed;top:16px;right:16px;z-index:5;width:40px;height:40px;border-radius:50%;
-    border:2px solid rgba(255,255,255,.85);background:rgba(0,0,0,.25);color:#fff;font-size:18px;
-    display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;user-select:none;
-    opacity:0;transition:opacity 1.2s ease}
-  body.party #music{opacity:1}
-  #music.on{background:rgba(255,150,180,.35);box-shadow:0 0 16px rgba(255,120,160,.6)}
 </style>
 </head>
 <body>
@@ -64,7 +58,6 @@
 <canvas id="fireworks"></canvas>
 <div id="hud"><div id="cd">--:--:--</div><div id="sub">距 2027 还有</div></div>
 <div id="tip">点一下屏幕 → 放一发</div>
-<div id="music">♪</div>
 <script>
 (() => {
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -174,21 +167,6 @@
   function point(x, y) { tx = Math.max(-1, Math.min(1, (x - innerWidth / 2) / (innerWidth / 2))); ty = Math.max(-1, Math.min(1, (y - innerHeight / 2) / (innerHeight / 2))); }
   addEventListener('pointermove', e => point(e.clientX, e.clientY));
   addEventListener('touchmove', e => { const t = e.touches[0]; if (t) point(t.clientX, t.clientY); }, { passive: true });
-
-  // ---------------- 音乐 ----------------
-  let actx = null, musicTimer = null, musicOn = false;
-  const musicEl = document.getElementById('music');
-  const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33];
-  function note(f, when, dur) { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(0.10, when + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    o.connect(g); g.connect(actx.destination); o.start(when); o.stop(when + dur + 0.05); }
-  function playLoop() { const now = actx.currentTime + 0.05; NOTES.forEach((f, i) => note(f, now + i * 0.42, 0.4)); }
-  musicEl.addEventListener('pointerdown', e => e.stopPropagation());
-  musicEl.addEventListener('click', () => {
-    if (!musicOn) { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-      playLoop(); musicTimer = setInterval(playLoop, 4200); musicOn = true; musicEl.classList.add('on'); musicEl.textContent = '♫'; }
-    else { clearInterval(musicTimer); musicOn = false; musicEl.classList.remove('on'); musicEl.textContent = '♪'; }
-  });
 
   // ---------------- 倒数 / 归零切换 ----------------
   const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
