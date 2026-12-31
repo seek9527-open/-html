@@ -10,7 +10,7 @@
   body{background:radial-gradient(120% 90% at 50% 30%,#101c3a 0%,#070b1c 45%,#03040c 100%);transition:background 1.2s ease}
   body.party{background:radial-gradient(circle at 50% 45%,#3a1a2a 0%,#2a1220 45%,#1a0a12 100%)}
   canvas{position:fixed;inset:0;display:block}
-  #stars{z-index:0}
+  #scene{z-index:2;pointer-events:none}
   #fireworks{z-index:3;pointer-events:none}
   #blobs{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
   body.party #blobs{opacity:1}
@@ -26,15 +26,6 @@
   .bl::after{content:'';position:absolute;left:50%;top:100%;width:1px;height:70px;
     background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0))}
   @keyframes blRise{0%{transform:translateY(0) translateX(0)}100%{transform:translateY(-130vh) translateX(var(--sway))}}
-  #scene3d{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;
-    perspective:900px;perspective-origin:50% 46%;transform-style:preserve-3d;opacity:0;transition:opacity 1.2s ease}
-  body.party #scene3d{opacity:1}
-  #textLayer{position:absolute;inset:0;transform-style:preserve-3d}
-  .ph{position:absolute;left:50%;top:50%;font-weight:700;letter-spacing:.04em;line-height:1;
-    white-space:nowrap;color:#ff6b99;opacity:0;
-    text-shadow:0 1px 0 rgba(255,190,215,.5),0 2px 0 rgba(235,100,150,.45),0 3px 0 rgba(190,55,105,.4),
-      0 6px 14px rgba(0,0,0,.55),0 0 20px rgba(255,70,130,.5),0 0 46px rgba(255,40,110,.25);
-    will-change:transform,opacity}
   #hud{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;
     justify-content:center;pointer-events:none;text-align:center;transition:opacity .9s ease}
   #hud.off{opacity:0}
@@ -46,10 +37,9 @@
 </style>
 </head>
 <body>
-<canvas id="stars"></canvas>
 <div id="blobs"></div>
 <div id="balloons"></div>
-<div id="scene3d"><div id="textLayer"></div></div>
+<canvas id="scene"></canvas>
 <canvas id="fireworks"></canvas>
 <div id="hud"><div id="cd">--:--:--</div><div id="sub">距 2027 还有</div></div>
 <div id="tip">点一下屏幕 → 放一发</div>
@@ -57,17 +47,24 @@
 (() => {
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[(Math.random() * a.length) | 0];
-  const starsCv = document.getElementById('stars'), sc = starsCv.getContext('2d');
+  const TAU = Math.PI * 2;
+  const sceneCv = document.getElementById('scene'), sx = sceneCv.getContext('2d');
   const fwCv = document.getElementById('fireworks'), fc = fwCv.getContext('2d');
   let W = 0, H = 0;
   const isMobile = () => Math.min(innerWidth, innerHeight) < 600;
   const SPIN = (() => { const m = /[?&]spin=(\d+(?:\.\d+)?)/.exec(location.search); return m ? Math.max(0, Number(m[1])) : 24; })();
-  function resize() { W = innerWidth; H = innerHeight; starsCv.width = W; starsCv.height = H; fwCv.width = W; fwCv.height = H; }
+  function resize() { W = innerWidth; H = innerHeight; sceneCv.width = W; sceneCv.height = H; fwCv.width = W; fwCv.height = H; }
   resize(); addEventListener('resize', resize);
 
   // ---------------- 星空 ----------------
   const STARS = [];
-  for (let i = 0; i < 130; i++) STARS.push({ x: Math.random(), y: Math.random() * 0.92, r: rand(0.5, 1.8), ph: rand(0, 6.28), per: rand(2000, 4000) });
+  for (let i = 0; i < 110; i++) STARS.push({ x: Math.random(), y: Math.random() * 0.92, r: rand(0.5, 1.8), ph: rand(0, TAU), per: rand(2000, 4000) });
+  function drawStars(t) {
+    for (let i = 0; i < STARS.length; i++) { const s = STARS[i];
+      sx.globalAlpha = 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * TAU / s.per + s.ph));
+      sx.fillStyle = '#fff'; sx.beginPath(); sx.arc(s.x * W, s.y * H, s.r, 0, TAU); sx.fill(); }
+    sx.globalAlpha = 1;
+  }
 
   // ---------------- 紫色光斑 ----------------
   const blobWrap = document.getElementById('blobs');
@@ -83,48 +80,67 @@
     blobWrap.appendChild(b);
   }
 
-  // ---------------- 龙卷风文字场 ----------------
-  let WORDS = ['跨年快乐', '新年快乐', '2027年', '时间在倒数', '你在左右', '新年零点', '幸福起点', '岁岁平安', '平安喜乐', '万事胜意'];
+  // ---------------- 龙卷风文字（canvas 精灵，无 DOM 逐帧 layout） ----------------
+  const WORDS = ['跨年快乐', '新年快乐', '2027年', '时间在倒数', '你在左右', '新年零点', '幸福起点', '岁岁平安', '平安喜乐', '万事胜意'];
   const PH_COLORS = ['#ff6b99', '#ff9eb5', '#ffb3c6', '#ffd6e0'];
-  const textLayer = document.getElementById('textLayer');
+  const SPRITE_FONT = 56, PERS = 900;
+  const sprites = [];
+  function buildSprites() {
+    sprites.length = 0;
+    const font = '700 ' + SPRITE_FONT + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    for (let wi = 0; wi < WORDS.length; wi++) for (let ci = 0; ci < PH_COLORS.length; ci++) {
+      const cv = document.createElement('canvas');
+      let cx = cv.getContext('2d'); cx.font = font;
+      const tw = Math.ceil(cx.measureText(WORDS[wi]).width);
+      const pad = 26;
+      cv.width = tw + pad * 2; cv.height = Math.ceil(SPRITE_FONT * 1.4) + pad * 2;
+      cx = cv.getContext('2d'); cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.shadowColor = 'rgba(255,90,150,.85)'; cx.shadowBlur = 15; cx.fillStyle = PH_COLORS[ci];
+      cx.fillText(WORDS[wi], cv.width / 2, cv.height / 2);
+      cx.shadowBlur = 0; cx.fillText(WORDS[wi], cv.width / 2, cv.height / 2);
+      sprites.push({ cv, w: cv.width, h: cv.height });
+    }
+  }
+  buildSprites();
   const phrases = [];
   function makePhrase() {
-    const el = document.createElement('div');
-    el.className = 'ph';
-    textLayer.appendChild(el);
-    const p = { el, theta0: rand(0, Math.PI * 2), u0: Math.random(), speed: rand(0.06, 0.14),
-      tilt: rand(-12, 12), fsBase: rand(16, 34), op: rand(0.55, 0.95), lastU: 0 };
-    p.born = performance.now() - p.u0 / p.speed * 1000;
-    el.textContent = pick(WORDS);
-    el.style.color = pick(PH_COLORS);
-    phrases.push(p);
+    const u0 = Math.random(), speed = rand(0.06, 0.14);
+    phrases.push({ si: (Math.random() * sprites.length) | 0, theta0: rand(0, TAU), u0, speed,
+      tilt: rand(-12, 12) * Math.PI / 180, fsBase: rand(16, 34), op: rand(0.55, 0.95), lastU: u0,
+      born: performance.now() - u0 / speed * 1000, z: 0, px: 0, py: 0, pers: 1, fade: 0, fs: 20 });
   }
   function buildTornado() {
-    textLayer.innerHTML = ''; phrases.length = 0;
-    const n = isMobile() ? 40 : 72;
+    phrases.length = 0;
+    const n = isMobile() ? 34 : 60;
     for (let i = 0; i < n; i++) makePhrase();
   }
-  function updateTornado(t) {
+  function drawTornado(t) {
     const A = t * SPIN / 1000 * Math.PI / 180;
-    const base = Math.min(W, H);
-    const rMin = base * 0.06, rMax = base * 0.46;
+    const base = Math.min(W, H), rMin = base * 0.06, rMax = base * 0.46;
+    const ox = W / 2, oy = H * 0.46;
     for (let i = 0; i < phrases.length; i++) {
       const p = phrases[i];
-      const age = (t - p.born) / 1000;
-      const u = (p.u0 + age * p.speed) % 1;
-      if (u < p.lastU) { p.el.textContent = pick(WORDS); p.el.style.color = pick(PH_COLORS); }
+      const u = (p.u0 + (t - p.born) / 1000 * p.speed) % 1;
+      if (u < p.lastU) p.si = (Math.random() * sprites.length) | 0;
       p.lastU = u;
       const r = (rMin + (rMax - rMin) * Math.pow(u, 1.25)) * (1 + 0.05 * Math.sin(t / 800 + p.theta0 * 4));
       const ang = p.theta0 + A;
-      const x = r * Math.sin(ang);
-      const z = r * Math.cos(ang);
-      const y = (0.5 - u) * H * 0.86;
-      const fade = Math.min(u / 0.12, 1) * Math.min((1 - u) / 0.15, 1);
-      const fs = p.fsBase * (0.55 + 0.6 * u);
-      p.el.style.fontSize = fs.toFixed(1) + 'px';
-      p.el.style.opacity = (fade * p.op).toFixed(3);
-      p.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) translate(-50%,-50%) rotateZ(' + p.tilt.toFixed(1) + 'deg)';
+      const x = r * Math.sin(ang), z = r * Math.cos(ang), y = (0.5 - u) * H * 0.86;
+      const pers = PERS / (PERS - z);
+      p.z = z; p.px = ox + x * pers; p.py = oy + y * pers; p.pers = pers;
+      p.fade = Math.min(u / 0.12, 1) * Math.min((1 - u) / 0.15, 1);
+      p.fs = p.fsBase * (0.55 + 0.6 * u);
     }
+    phrases.sort((a, b) => a.z - b.z);
+    for (let i = 0; i < phrases.length; i++) {
+      const p = phrases[i], sp = sprites[p.si];
+      const sc = (p.fs / SPRITE_FONT) * p.pers;
+      const cos = Math.cos(p.tilt) * sc, sin = Math.sin(p.tilt) * sc;
+      sx.globalAlpha = p.fade * p.op;
+      sx.setTransform(cos, sin, -sin, cos, p.px, p.py);
+      sx.drawImage(sp.cv, -sp.w / 2, -sp.h / 2);
+    }
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1;
   }
 
   // ---------------- 气球 ----------------
@@ -147,23 +163,30 @@
   class Spark {
     constructor(x, y, vx, vy, c) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.c = c; this.life = 1; this.decay = rand(0.008, 0.02); }
     update() { this.x += this.vx; this.y += this.vy; this.vx *= 0.98; this.vy = this.vy * 0.98 + 0.05; this.life -= this.decay; return this.life > 0; }
-    draw() { fc.globalAlpha = Math.max(this.life, 0); fc.fillStyle = this.c; fc.beginPath(); fc.arc(this.x, this.y, 1.6 * this.life + 0.6, 0, Math.PI * 2); fc.fill(); }
+    draw() { fc.globalAlpha = Math.max(this.life, 0); fc.fillStyle = this.c; fc.beginPath(); fc.arc(this.x, this.y, 1.6 * this.life + 0.6, 0, TAU); fc.fill(); }
   }
   class Rocket {
     constructor(x, ty, c) { this.x = x; this.y = H + 6; this.ty = ty; this.c = c; this.vy = -(H - ty) / rand(50, 80); this.trail = []; }
     update() { this.y += this.vy; this.vy += 0.05; this.trail.push([this.x, this.y]); if (this.trail.length > 8) this.trail.shift();
       if (this.y <= this.ty || this.vy >= 0) { explode(this.x, this.y, this.c); return false; } return true; }
-    draw() { fc.globalAlpha = 1; fc.fillStyle = '#ffd700'; fc.beginPath(); fc.arc(this.x, this.y, 2.2, 0, Math.PI * 2); fc.fill();
+    draw() { fc.globalAlpha = 1; fc.fillStyle = '#ffd700'; fc.beginPath(); fc.arc(this.x, this.y, 2.2, 0, TAU); fc.fill();
       fc.strokeStyle = 'rgba(255,215,0,.5)'; fc.lineWidth = 2; fc.beginPath();
       if (this.trail.length) { fc.moveTo(this.trail[0][0], this.trail[0][1]); for (let i = 1; i < this.trail.length; i++) fc.lineTo(this.trail[i][0], this.trail[i][1]); } fc.stroke(); }
   }
   function explode(x, y, c) {
     const n = Math.round((isMobile() ? 0.5 : 1) * rand(60, 100));
-    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = rand(2, 6); sparks.push(new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, c)); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rand(2, 6); sparks.push(new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, c)); }
   }
   function launch(x) {
     const px = (x === undefined) ? rand(W * 0.16, W * 0.84) : Math.max(0, Math.min(W, x));
     rockets.push(new Rocket(px, rand(H * 0.16, H * 0.42), pick(FW_COLORS)));
+  }
+  function drawFireworks() {
+    fc.globalCompositeOperation = 'destination-out'; fc.fillStyle = 'rgba(0,0,0,0.16)'; fc.fillRect(0, 0, W, H);
+    fc.globalCompositeOperation = 'lighter';
+    for (let i = rockets.length - 1; i >= 0; i--) { if (!rockets[i].update()) rockets.splice(i, 1); else rockets[i].draw(); }
+    for (let i = sparks.length - 1; i >= 0; i--) { if (!sparks[i].update()) sparks.splice(i, 1); else sparks[i].draw(); }
+    fc.globalAlpha = 1; fc.globalCompositeOperation = 'source-over';
   }
 
   // ---------------- 倒数 / 归零切换 ----------------
@@ -191,20 +214,10 @@
   // ---------------- 主循环 ----------------
   let nextAuto = performance.now() + 900;
   function frame(t) {
-    sc.clearRect(0, 0, W, H);
-    for (let i = 0; i < STARS.length; i++) { const s = STARS[i];
-      sc.globalAlpha = 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / s.per + s.ph));
-      sc.fillStyle = '#fff'; sc.beginPath(); sc.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); sc.fill(); }
-    sc.globalAlpha = 1;
-
-    fc.globalCompositeOperation = 'destination-out'; fc.fillStyle = 'rgba(0,0,0,0.16)'; fc.fillRect(0, 0, W, H);
-    fc.globalCompositeOperation = 'lighter';
-    for (let i = rockets.length - 1; i >= 0; i--) { if (!rockets[i].update()) rockets.splice(i, 1); else rockets[i].draw(); }
-    for (let i = sparks.length - 1; i >= 0; i--) { if (!sparks[i].update()) sparks.splice(i, 1); else sparks[i].draw(); }
-    fc.globalAlpha = 1;
-
-    if (zeroed) updateTornado(t);
-
+    sx.clearRect(0, 0, W, H);
+    drawStars(t);
+    if (zeroed) drawTornado(t);
+    drawFireworks();
     const remain = TEST ? -1 : TARGET - Date.now();
     if (remain > 0) { cdEl.textContent = fmt(remain); }
     else if (!zeroed) { startParty(); }
