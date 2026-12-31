@@ -2,41 +2,49 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>2027 · 跨年</title>
 <style>
-  html,body{margin:0;height:100%;background:#05060d;overflow:hidden;user-select:none;
-    font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif}
-  canvas{display:block}
+  html,body{margin:0;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;
+    background:radial-gradient(120% 90% at 50% 35%,#3c0f20 0%,#240812 50%,#10040a 100%);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;touch-action:manipulation}
+  canvas{position:fixed;inset:0;display:block;z-index:0}
+  #balloons{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+  .bl{position:absolute;bottom:-160px;width:var(--w);height:calc(var(--w) * 1.2);
+    border-radius:50% 50% 48% 48% / 46% 46% 54% 54%;
+    background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),var(--c);
+    opacity:.82;animation:blRise 20s linear forwards;will-change:transform}
+  .bl::after{content:'';position:absolute;left:50%;top:100%;width:1px;height:70px;
+    background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0))}
+  @keyframes blRise{0%{transform:translateY(0) translateX(0)}100%{transform:translateY(-130vh) translateX(var(--sway))}}
+  #phrases{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+  .ph{position:absolute;font-weight:800;letter-spacing:.03em;line-height:1;color:#ff5f8d;white-space:nowrap;
+    text-shadow:0 0 .12em rgba(255,90,140,.55),0 0 .5em rgba(255,60,120,.28);
+    opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(0) scale(.94);
+    animation:phFloat 6s ease-in-out forwards;will-change:transform,opacity}
+  @keyframes phFloat{
+    0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(.3em) scale(.9)}
+    14%{opacity:var(--op)}
+    78%{opacity:var(--op)}
+    100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(var(--drift)) scale(1.05)}}
   #hud{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;pointer-events:none;text-align:center;
-    transition:opacity .9s ease}
+    justify-content:center;pointer-events:none;text-align:center;transition:opacity .9s ease;z-index:3}
   #hud.off{opacity:0}
   #cd{font-size:clamp(30px,7vw,80px);letter-spacing:.1em;color:#ffe3f1;
     text-shadow:0 0 24px #ff7fc0;font-variant-numeric:tabular-nums}
   #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
-  #stage{position:fixed;inset:0;overflow:hidden;pointer-events:none;
-    perspective:1200px;perspective-origin:50% 46%}
-  .anchor{position:absolute;transform:translate(-50%,-50%);transform-style:preserve-3d}
-  .msg{text-align:center;transform-style:preserve-3d;will-change:transform,opacity;white-space:nowrap}
-  .line{display:block;line-height:1.14}
-  .ch{display:inline-block;transform-style:preserve-3d;backface-visibility:hidden;
-    font-weight:900;letter-spacing:.05em;
-    background:linear-gradient(180deg,#fffbe0 0%,#ffe27a 26%,#ffb23e 52%,#ff5a4a 78%,#ff2d7a 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(1px 2px 0 rgba(150,8,40,.55)) drop-shadow(2px 4px 0 rgba(95,4,26,.4))
-           drop-shadow(0 0 18px rgba(255,140,60,.5)) drop-shadow(0 0 46px rgba(255,50,110,.3))}
-  #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
-    opacity:.55;pointer-events:none;transition:opacity .8s}
+  #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#a98;font-size:12px;
+    opacity:.55;pointer-events:none;transition:opacity .8s;z-index:3}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="balloons"></div>
+<div id="phrases"></div>
 <div id="hud">
   <div id="cd">--:--:--</div>
   <div id="sub">距 2027 还有</div>
 </div>
-<div id="stage"></div>
 <div id="tip">点一下屏幕 → 放一发</div>
 <script>
 (() => {
@@ -46,26 +54,24 @@
   const resize = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; };
   resize(); addEventListener('resize', resize);
 
-  // ?cd=10 → 倒计时缩短到 10 秒，用来看倒计时结束的转场；不加参数就是真跨年
   const CD_SEC = /[?&]cd=(\d+)/.exec(location.search);
   const TARGET = CD_SEC ? Date.now() + Math.max(1, Number(CD_SEC[1])) * 1000 : new Date('2027-01-01T00:00:00+08:00').getTime();
   const TEST = /[?&]test=1/.test(location.search);
-  const hud = document.getElementById('hud');
-  const cdEl = document.getElementById('cd');
-  const tipEl = document.getElementById('tip');
-  const stage = document.getElementById('stage');
+  const hud = document.getElementById('hud'), cdEl = document.getElementById('cd'), tipEl = document.getElementById('tip');
+  const layer = document.getElementById('phrases'), balLayer = document.getElementById('balloons');
 
   const rand = (a, b) => a + Math.random() * (b - a);
-  const rockets = [];
-  const sparks = [];
-  const embers = [];
-  let zeroed = false;
-  let textBusy = false;
+  const pick = arr => arr[(Math.random() * arr.length) | 0];
 
-  // 喜庆色盘：金 / 红 / 桃红 / 橙 / 玫紫
+  // 星空
+  const stars = [];
+  for (let i = 0; i < 90; i++) stars.push({ x: Math.random(), y: Math.random() * 0.86, r: rand(0.6, 1.8), ph: rand(0, 6.28), sp: rand(0.4, 1.4) });
+
+  const rockets = [], sparks = [], embers = [];
+  let zeroed = false;
+
   const WARM = [[38, 58], [0, 14], [325, 352], [16, 32], [285, 318], [50, 60]];
-  const festiveHue = () => { const r = WARM[Math.floor(Math.random() * WARM.length)]; return rand(r[0], r[1]); };
-  const clampX = x => Math.min(Math.max(x, W * 0.14), W * 0.86);
+  const festiveHue = () => { const r = pick(WARM); return rand(r[0], r[1]); };
 
   class Spark {
     constructor(x, y, vx, vy, hue) {
@@ -88,27 +94,22 @@
   }
 
   class Rocket {
-    constructor(x, targetY, hue, carry) {
-      this.x = x; this.y = H + 6;
-      this.ty = targetY; this.hue = hue;
-      this.carry = !!carry;
+    constructor(x, targetY, hue) {
+      this.x = x; this.y = H + 6; this.ty = targetY; this.hue = hue;
       this.vy = -(H - targetY) / rand(50, 80);
       this.trail = [];
     }
     update() {
-      this.y += this.vy;
-      this.vy += 0.055;
+      this.y += this.vy; this.vy += 0.055;
       this.trail.push([this.x, this.y]);
       if (this.trail.length > 7) this.trail.shift();
-      if (this.y <= this.ty || this.vy >= 0) { explode(this.x, this.y, this.hue, this.carry); return false; }
+      if (this.y <= this.ty || this.vy >= 0) { explode(this.x, this.y, this.hue); return false; }
       return true;
     }
     draw() {
       ctx.globalAlpha = 1;
       ctx.fillStyle = 'hsl(' + this.hue + ',100%,85%)';
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(this.x, this.y, 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'hsla(' + this.hue + ',100%,70%,.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -120,177 +121,108 @@
     }
   }
 
-  // 带祝福语的烟花：火星衰减调慢且统一，文字与火花同生同灭
-  const CARRY_DECAY = 0.0050;              // 1/0.0050 = 200 帧 ≈ 3.33s，火星慢慢落，文字慢慢隐
-  const CARRY_LIFE_MS = Math.round(1000 / (CARRY_DECAY * 60));
-
-  function explode(x, y, hue, carry) {
-    if (carry) {
-      const n = 130 + Math.floor(Math.random() * 50);
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = Math.pow(Math.random(), 0.55) * rand(1.2, 6.0);
-        const s = new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue + rand(-26, 26));
-        s.decay = CARRY_DECAY * rand(0.97, 1.03);
-        sparks.push(s);
-      }
-      for (let i = 0; i < 18; i++) {
-        const a = rand(0, Math.PI * 2), sp = rand(0.4, 2.2);
-        const s = new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(45, 58));
-        s.decay = CARRY_DECAY * 0.92;
-        sparks.push(s);
-      }
-      spawnPhrase(clampX(x), y, CARRY_LIFE_MS);
-      return;
-    }
-    const big = zeroed;
-    const n = (big ? 90 : 80) + Math.floor(Math.random() * (big ? 70 : 60));
-    const vmax = big ? 5.6 : 5.2;
+  function explode(x, y, hue) {
+    const n = 80 + Math.floor(Math.random() * 70);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = Math.pow(Math.random(), 0.55) * rand(1.2, vmax);
+      const sp = Math.pow(Math.random(), 0.55) * rand(1.2, zeroed ? 5.6 : 5.2);
       sparks.push(new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue + rand(-26, 26)));
+    }
+    if (zeroed) for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rand(0.4, 2.2);
+      const s = new Spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(45, 58));
+      s.decay = 0.0052; sparks.push(s);
     }
   }
 
-  function launch(x, hue, carry) {
-    const px = (x === undefined) ? rand(W * 0.16, W * 0.84) : x;
+  function launch(x, hue) {
+    const px = (x === undefined) ? rand(W * 0.14, W * 0.86) : Math.min(Math.max(x, 0), W);
     const h = (hue === undefined) ? (zeroed ? festiveHue() : rand(0, 360)) : hue;
-    rockets.push(new Rocket(px, rand(H * 0.16, H * 0.40), h, carry));
+    rockets.push(new Rocket(px, rand(H * 0.16, H * 0.40), h));
   }
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function fmt(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
-    const d = Math.floor(s / 86400);
-    const h = Math.floor(s % 86400 / 3600);
-    const m = Math.floor(s % 3600 / 60);
-    const sec = s % 60;
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
   }
-  /* ---------------- 3D 祝福语（随烟花一起出现、一起消失） ---------------- */
-  const PHRASES = [
-    ['2027', '新年快乐'],
-    ['岁岁常欢愉', '年年皆胜意'],
-    ['平安喜乐', '万事顺遂'],
-    ['心想事成', '暴富暴美'],
-    ['前程似锦', '未来可期'],
-    ['所愿皆所得', '所行化坦途'],
-    ['阖家团圆', '喜乐安宁'],
-    ['大吉大利', '好运连连'],
-    ['新年新气象', '万事皆可期'],
-    ['新年快乐', '万事如意']
-  ];
-  let pIdx = 0;
-  const NBSP = String.fromCharCode(160);
-  const cw = ch => /[0-9A-Za-z]/.test(ch) ? 0.62 : (ch === ' ' ? 0.42 : 1.04);
-  function fitFont(lines) {
-    const longest = Math.max.apply(null, lines.map(l => {
-      let s = 0; for (const ch of l) s += cw(ch) + 0.06; return s;
-    }));
-    const fw = W * 0.84 / Math.max(longest, 1);
-    const fh = Math.min(H * 0.26, 120);
-    return Math.max(20, Math.min(118, fw, fh * 1.02));
-  }
-  function spawnPhrase(x, y, lifeMs) {
-    const lines = PHRASES[pIdx % PHRASES.length]; pIdx++;
-    textBusy = true;
-    const anchor = document.createElement('div');
-    anchor.className = 'anchor';
-    anchor.style.left = x + 'px';
-    anchor.style.top = y + 'px';
-    const msg = document.createElement('div');
-    msg.className = 'msg';
-    msg.style.fontSize = fitFont(lines) + 'px';
-    const chars = [];
-    lines.forEach(ln => {
-      const le = document.createElement('span'); le.className = 'line';
-      for (const ch of ln) {
-        const s = document.createElement('span'); s.className = 'ch';
-        s.textContent = (ch === ' ') ? NBSP : ch;
-        le.appendChild(s); chars.push(s);
-      }
-      msg.appendChild(le);
-    });
-    anchor.appendChild(msg);
-    stage.appendChild(anchor);
-    // 按实际宽度收窄，保证整句不出屏
-    let fs = parseFloat(msg.style.fontSize);
-    while (msg.offsetWidth > W - 20 && fs > 14) { fs -= 2; msg.style.fontSize = fs + 'px'; }
-    const hw = msg.offsetWidth / 2;
-    anchor.style.left = Math.min(Math.max(x, hw + 10), Math.max(hw + 10, W - hw - 10)) + 'px';
-    // 入场：逐字自下而上升起 + 淡入
-    const step = 46, enter = 780;
-    chars.forEach((s, i) => {
-      s.animate([
-        { opacity: 0, transform: 'translateY(46px) rotateX(-26deg) scale(.97)' },
-        { opacity: 1, transform: 'translateY(0px) rotateX(0deg) scale(1)' }
-      ], { duration: enter, delay: i * step, easing: 'cubic-bezier(.2,.82,.25,1)', fill: 'both' });
-    });
-    // 若隐若现：整句轻微呼吸（透明度 0.40 ~ 0.74）
-    const floatA = msg.animate([
-      { opacity: 0.40, transform: 'translateY(3px) scale(.992)' },
-      { opacity: 0.74, transform: 'translateY(-5px) scale(1.006)' },
-      { opacity: 0.40, transform: 'translateY(3px) scale(.992)' }
-    ], { duration: 2200, iterations: Infinity, easing: 'ease-in-out' });
-    // 逐字错相微闪，别齐刷刷亮成一块
-    chars.forEach((s, i) => {
-      s.animate([
-        { opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }
-      ], { duration: 1500 + (i % 4) * 380, delay: enter + i * step, iterations: Infinity, easing: 'ease-in-out' });
-    });
-    // 渐隐：随火星将尽，慢慢上浮淡出
-    const fadeMs = 1000;
-    const fadeAt = Math.max(enter + (chars.length - 1) * step + 100, lifeMs - fadeMs);
-    setTimeout(() => {
-      const outA = anchor.animate([
-        { opacity: 1, transform: 'translate(-50%,-50%) translateY(0px)' },
-        { opacity: 0, transform: 'translate(-50%,-50%) translateY(-30px)' }
-      ], { duration: fadeMs, easing: 'ease-in-out', fill: 'forwards' });
-      outA.onfinish = () => {
-        anchor.remove();
-        textBusy = false;
-        schedulePhrase();
-      };
-    }, fadeAt);
-  }
-  // 安排下一发带祝福的烟花
-  function schedulePhrase(delay) {
-    if (!zeroed) return;
-    setTimeout(() => {
-      if (!zeroed || textBusy) return;
-      const x = rand(W * 0.22, W * 0.78);
-      launch(x, festiveHue(), true);
-    }, delay === undefined ? rand(900, 1800) : delay);
-  }
-  function emberSpawn() {
-    embers.push({
-      x: rand(0, W), y: H + 8, vx: rand(-.25, .25), vy: rand(-1.9, -.7),
-      r: rand(.7, 2.2), life: 1, decay: rand(.0014, .003), hue: rand(34, 56), ph: rand(0, 6.28)
-    });
+
+  // ---------------- 满屏飘字 ----------------
+  const WORDS = ['跨年快乐', '新年快乐', '2027年', '时间在倒数', '你在左右', '新年零点', '幸福起点', '岁岁平安', '平安喜乐', '万事胜意'];
+  function floatPhrase(xPct, yPct) {
+    if (layer.childElementCount > 72) return;
+    const el = document.createElement('div');
+    el.className = 'ph';
+    el.textContent = pick(WORDS);
+    const base = Math.min(W, 1400);
+    const r = Math.random();
+    let fs, op;
+    if (r < 0.18) { fs = rand(0.10, 0.17) * base; op = rand(0.16, 0.40); }
+    else if (r < 0.52) { fs = rand(0.034, 0.075) * base; op = rand(0.30, 0.62); }
+    else { fs = rand(0.016, 0.030) * base; op = rand(0.55, 0.95); }
+    el.style.fontSize = Math.max(13, fs).toFixed(1) + 'px';
+    el.style.left = (xPct === undefined ? rand(-8, 108) : xPct).toFixed(1) + '%';
+    el.style.top = (yPct === undefined ? rand(6, 96) : yPct).toFixed(1) + '%';
+    el.style.setProperty('--op', op.toFixed(2));
+    el.style.setProperty('--rot', rand(-16, 16).toFixed(1) + 'deg');
+    el.style.setProperty('--drift', rand(-100, -30).toFixed(0) + 'px');
+    el.style.animationDuration = rand(4200, 8200).toFixed(0) + 'ms';
+    layer.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
   }
 
+  // ---------------- 气球 ----------------
+  const BALLOON_COLORS = ['#ff4f7e', '#b04ad8', '#e23a54', '#ffb648', '#ff7aa8'];
+  function spawnBalloon() {
+    const el = document.createElement('div');
+    el.className = 'bl';
+    const w = rand(34, 62);
+    el.style.setProperty('--w', w.toFixed(0) + 'px');
+    el.style.setProperty('--c', pick(BALLOON_COLORS));
+    el.style.left = rand(4, 92).toFixed(1) + '%';
+    el.style.setProperty('--sway', rand(-60, 60).toFixed(0) + 'px');
+    el.style.animationDuration = rand(15000, 26000).toFixed(0) + 'ms';
+    balLayer.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+
+  function emberSpawn() {
+    embers.push({ x: rand(0, W), y: H + 8, vx: rand(-.25, .25), vy: rand(-1.9, -.7),
+      r: rand(.7, 2.2), life: 1, decay: rand(.0014, .003), hue: rand(34, 56), ph: rand(0, 6.28) });
+  }
+
+  let storm = null, balloonsTimer = null;
   function start() {
     zeroed = true;
     hud.classList.add('off');
     tipEl.style.opacity = '0';
     setTimeout(() => { hud.style.display = 'none'; }, 1000);
-    launch(W * 0.22, 345);
-    launch(W * 0.5, 48);
-    launch(W * 0.78, 12);
-    let n = 24;
-    const id = setInterval(() => { launch(); if (--n <= 0) clearInterval(id); }, 210);
-    schedulePhrase(700);
+    launch(W * 0.22, 345); launch(W * 0.5, 48); launch(W * 0.78, 12);
+    for (let i = 0; i < 26; i++) setTimeout(() => floatPhrase(), i * 55);
+    for (let i = 0; i < 3; i++) spawnBalloon();
+    storm = setInterval(() => floatPhrase(), 125);
+    balloonsTimer = setInterval(() => { if (balLayer.childElementCount < 9) spawnBalloon(); }, 1400);
   }
 
-  addEventListener('pointerdown', e => launch(e.clientX, undefined, zeroed && !textBusy));
+  addEventListener('pointerdown', e => {
+    launch(e.clientX);
+    if (zeroed) for (let i = 0; i < 3; i++) floatPhrase((e.clientX / Math.max(W, 1) * 100) + rand(-6, 6), (e.clientY / Math.max(H, 1) * 100) + rand(-6, 6));
+  });
+
   let nextAuto = performance.now() + 900;
   function frame(t) {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = zeroed ? 'rgba(28,8,14,0.20)' : 'rgba(5,6,13,0.20)';
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
+
+    for (const s of stars) {
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t / (700 / s.sp) + s.ph));
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     for (let i = rockets.length - 1; i >= 0; i--) {
       if (!rockets[i].update()) rockets.splice(i, 1); else rockets[i].draw();
@@ -315,10 +247,8 @@
     if (remain > 0) {
       cdEl.textContent = fmt(remain);
       if (t > nextAuto) { launch(); nextAuto = t + rand(1600, 3200); }
-    } else if (!zeroed) {
-      start();
-    }
-    if (zeroed && t > nextAuto) { launch(); nextAuto = t + rand(1500, 3000); }
+    } else if (!zeroed) start();
+    if (zeroed && t > nextAuto) { launch(); nextAuto = t + rand(700, 1700); }
 
     requestAnimationFrame(frame);
   }
