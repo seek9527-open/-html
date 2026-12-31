@@ -6,34 +6,37 @@
 <title>2027 · 跨年</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;
-    background:radial-gradient(120% 90% at 50% 35%,#3c0f20 0%,#240812 50%,#10040a 100%);
+    background:radial-gradient(120% 90% at 50% 30%,#101c3a 0%,#070b1c 45%,#03040c 100%);
     font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;touch-action:manipulation}
   canvas{position:fixed;inset:0;display:block;z-index:0}
   #balloons{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
   .bl{position:absolute;bottom:-160px;width:var(--w);height:calc(var(--w) * 1.2);
     border-radius:50% 50% 48% 48% / 46% 46% 54% 54%;
-    background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),var(--c);
-    opacity:.82;animation:blRise 20s linear forwards;will-change:transform}
+    background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.5),rgba(255,255,255,0) 42%),var(--c);
+    opacity:.78;animation:blRise 20s linear forwards;will-change:transform}
   .bl::after{content:'';position:absolute;left:50%;top:100%;width:1px;height:70px;
-    background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0))}
+    background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0))}
   @keyframes blRise{0%{transform:translateY(0) translateX(0)}100%{transform:translateY(-130vh) translateX(var(--sway))}}
-  #phrases{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2}
-  .ph{position:absolute;font-weight:800;letter-spacing:.03em;line-height:1;color:#ff5f8d;white-space:nowrap;
-    text-shadow:0 0 .12em rgba(255,90,140,.55),0 0 .5em rgba(255,60,120,.28);
-    opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(0) scale(.94);
+  #phrases{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2;
+    perspective:900px;perspective-origin:50% 45%;transform-style:preserve-3d}
+  .ph{position:absolute;left:50%;top:50%;font-weight:300;letter-spacing:.08em;line-height:1;
+    white-space:nowrap;color:#ff6b99;transform-origin:50% 50%;
+    text-shadow:0 1px 0 rgba(255,190,215,.55),0 2px 0 rgba(235,100,150,.5),0 3px 0 rgba(190,55,105,.45),
+      0 4px 0 rgba(130,30,75,.4),0 6px 14px rgba(0,0,0,.6),0 0 20px rgba(255,70,130,.45),0 0 46px rgba(255,40,110,.22);
+    filter:blur(var(--bl,0px));opacity:0;
     animation:phFloat 6s ease-in-out forwards;will-change:transform,opacity}
   @keyframes phFloat{
-    0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(.3em) scale(.9)}
-    14%{opacity:var(--op)}
-    78%{opacity:var(--op)}
-    100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(var(--drift)) scale(1.05)}}
+    0%{opacity:0;transform:translate3d(var(--tx),var(--ty),var(--z)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz)) scale(.94)}
+    12%{opacity:var(--op)}
+    80%{opacity:var(--op)}
+    100%{opacity:0;transform:translate3d(var(--tx),calc(var(--ty) - 7vh),var(--z)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz)) scale(1.04)}}
   #hud{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;pointer-events:none;text-align:center;transition:opacity .9s ease;z-index:3}
   #hud.off{opacity:0}
   #cd{font-size:clamp(30px,7vw,80px);letter-spacing:.1em;color:#ffe3f1;
     text-shadow:0 0 24px #ff7fc0;font-variant-numeric:tabular-nums}
   #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
-  #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#a98;font-size:12px;
+  #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
     opacity:.55;pointer-events:none;transition:opacity .8s;z-index:3}
 </style>
 </head>
@@ -65,7 +68,7 @@
 
   // 星空
   const stars = [];
-  for (let i = 0; i < 90; i++) stars.push({ x: Math.random(), y: Math.random() * 0.86, r: rand(0.6, 1.8), ph: rand(0, 6.28), sp: rand(0.4, 1.4) });
+  for (let i = 0; i < 110; i++) stars.push({ x: Math.random(), y: Math.random() * 0.88, r: rand(0.5, 1.6), ph: rand(0, 6.28), sp: rand(0.4, 1.4) });
 
   const rockets = [], sparks = [], embers = [];
   let zeroed = false;
@@ -148,26 +151,36 @@
     return (d > 0 ? d + ' 天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
   }
 
-  // ---------------- 满屏飘字 ----------------
+  // ---------------- 满屏飘字（3D 透视：远的变小变淡变虚，近的变大变亮） ----------------
   const WORDS = ['跨年快乐', '新年快乐', '2027年', '时间在倒数', '你在左右', '新年零点', '幸福起点', '岁岁平安', '平安喜乐', '万事胜意'];
+  const PERS = 900;
   function floatPhrase(xPct, yPct) {
-    if (layer.childElementCount > 72) return;
+    if (layer.childElementCount > 62) return;
     const el = document.createElement('div');
     el.className = 'ph';
     el.textContent = pick(WORDS);
-    const base = Math.min(W, 1400);
+    const z = rand(-1250, 380);
+    const sc = PERS / (PERS - z);                 // 透视缩放：远小近大
+    const base = Math.max(320, Math.min(W, 1400));
     const r = Math.random();
     let fs, op;
-    if (r < 0.18) { fs = rand(0.10, 0.17) * base; op = rand(0.16, 0.40); }
-    else if (r < 0.52) { fs = rand(0.034, 0.075) * base; op = rand(0.30, 0.62); }
-    else { fs = rand(0.016, 0.030) * base; op = rand(0.55, 0.95); }
-    el.style.fontSize = Math.max(13, fs).toFixed(1) + 'px';
-    el.style.left = (xPct === undefined ? rand(-8, 108) : xPct).toFixed(1) + '%';
-    el.style.top = (yPct === undefined ? rand(6, 96) : yPct).toFixed(1) + '%';
+    if (r < 0.20) { fs = rand(0.085, 0.16) * base; op = rand(0.55, 0.9); }
+    else if (r < 0.55) { fs = rand(0.03, 0.07) * base; op = rand(0.4, 0.8); }
+    else { fs = Math.max(12, rand(0.013, 0.028) * base); op = rand(0.35, 0.9); }
+    // 远的再压暗、虚化
+    if (sc < 0.7) { op *= 0.55; el.style.setProperty('--bl', rand(1.0, 1.8).toFixed(1) + 'px'); }
+    else if (sc < 1.0) { op *= 0.8; el.style.setProperty('--bl', rand(0.2, 0.6).toFixed(1) + 'px'); }
+    el.style.fontSize = (fs / sc).toFixed(1) + 'px';
+    const tx = (xPct === undefined ? rand(-0.56, 0.56) : (xPct / 100 - 0.5)) * W;
+    const ty = (yPct === undefined ? rand(-0.46, 0.46) : (yPct / 100 - 0.5)) * H;
+    el.style.setProperty('--tx', tx.toFixed(0) + 'px');
+    el.style.setProperty('--ty', ty.toFixed(0) + 'px');
+    el.style.setProperty('--z', z.toFixed(0) + 'px');
+    el.style.setProperty('--ry', rand(-20, 20).toFixed(1) + 'deg');
+    el.style.setProperty('--rx', rand(-12, 12).toFixed(1) + 'deg');
+    el.style.setProperty('--rz', rand(-14, 14).toFixed(1) + 'deg');
     el.style.setProperty('--op', op.toFixed(2));
-    el.style.setProperty('--rot', rand(-16, 16).toFixed(1) + 'deg');
-    el.style.setProperty('--drift', rand(-100, -30).toFixed(0) + 'px');
-    el.style.animationDuration = rand(4200, 8200).toFixed(0) + 'ms';
+    el.style.animationDuration = rand(4500, 8500).toFixed(0) + 'ms';
     layer.appendChild(el);
     el.addEventListener('animationend', () => el.remove());
   }
