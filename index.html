@@ -34,7 +34,7 @@
     white-space:nowrap;color:#ff6b99;transform-origin:50% 50%;
     text-shadow:0 1px 0 rgba(255,190,215,.5),0 2px 0 rgba(235,100,150,.45),0 3px 0 rgba(190,55,105,.4),
       0 6px 14px rgba(0,0,0,.55),0 0 20px rgba(255,70,130,.5),0 0 46px rgba(255,40,110,.25);
-    filter:blur(var(--bl,0px));opacity:0;animation:phFloat 6s ease-in-out forwards;will-change:transform,opacity}
+    filter:blur(var(--bl,0px));opacity:0;backface-visibility:hidden;animation:phFloat 6s ease-in-out forwards;will-change:transform,opacity}
   @keyframes phFloat{
     0%{opacity:0;transform:translate3d(var(--tx),var(--ty),var(--z)) rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz)) scale(.94)}
     12%{opacity:var(--op)}
@@ -66,6 +66,7 @@
   const fwCv = document.getElementById('fireworks'), fc = fwCv.getContext('2d');
   let W = 0, H = 0;
   const isMobile = () => Math.min(innerWidth, innerHeight) < 600;
+  const SPIN = (() => { const m = /[?&]spin=(\d+(?:\.\d+)?)/.exec(location.search); return m ? Math.max(0, Number(m[1])) : 10; })();
   function resize() { W = innerWidth; H = innerHeight; starsCv.width = W; starsCv.height = H; fwCv.width = W; fwCv.height = H; }
   resize(); addEventListener('resize', resize);
 
@@ -209,9 +210,9 @@
     fc.globalAlpha = 1;
 
     if (zeroed) {
-      px += (tx - px) * 0.08; py += (ty - py) * 0.08;
-      const sway = 5 * Math.sin(t * Math.PI * 2 / 8000);
-      textLayer.style.transform = 'rotateY(' + (px * 15 + sway).toFixed(2) + 'deg) rotateX(' + (-py * 15).toFixed(2) + 'deg)';
+      py += (ty - py) * 0.08;
+      const ang = (t * SPIN / 1000) % 360;
+      textLayer.style.transform = 'rotateY(' + ang.toFixed(2) + 'deg) rotateX(' + (-py * 6).toFixed(2) + 'deg)';
     }
 
     const remain = TEST ? -1 : TARGET - Date.now();
