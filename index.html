@@ -48,13 +48,6 @@
   #sub{margin-top:12px;font-size:clamp(12px,1.4vw,17px);letter-spacing:.3em;color:#c9a6bb;opacity:.8}
   #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
     opacity:.55;pointer-events:none;transition:opacity .8s;z-index:4}
-  #actions{position:fixed;left:0;right:0;bottom:40px;z-index:5;display:flex;justify-content:center;gap:14px;
-    opacity:0;pointer-events:none;transition:opacity 1.2s ease}
-  body.party #actions{opacity:1}
-  #actions button{pointer-events:auto;cursor:pointer;border:none;border-radius:999px;padding:13px 26px;
-    font-size:15px;color:#fff;font-family:inherit;letter-spacing:.04em}
-  #btnCustom{background:rgba(30,30,30,.8);border:1px solid rgba(255,255,255,.16) !important}
-  #btnGen{background:linear-gradient(135deg,#ff8c5a,#ff6b35)}
   #music{position:fixed;top:16px;right:16px;z-index:5;width:40px;height:40px;border-radius:50%;
     border:2px solid rgba(255,255,255,.85);background:rgba(0,0,0,.25);color:#fff;font-size:18px;
     display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;user-select:none;
@@ -71,10 +64,6 @@
 <canvas id="fireworks"></canvas>
 <div id="hud"><div id="cd">--:--:--</div><div id="sub">距 2027 还有</div></div>
 <div id="tip">点一下屏幕 → 放一发</div>
-<div id="actions">
-  <button id="btnCustom">✨ 定制内容</button>
-  <button id="btnGen">🚀 直接生成</button>
-</div>
 <div id="music">♪</div>
 <script>
 (() => {
@@ -199,15 +188,6 @@
     if (!musicOn) { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
       playLoop(); musicTimer = setInterval(playLoop, 4200); musicOn = true; musicEl.classList.add('on'); musicEl.textContent = '♫'; }
     else { clearInterval(musicTimer); musicOn = false; musicEl.classList.remove('on'); musicEl.textContent = '♪'; }
-  });
-
-  // ---------------- 按钮 ----------------
-  const btnGen = document.getElementById('btnGen'), btnCustom = document.getElementById('btnCustom');
-  [btnGen, btnCustom, musicEl].forEach(b => b.addEventListener('pointerdown', e => e.stopPropagation()));
-  btnGen.addEventListener('click', () => { for (let i = 0; i < 18; i++) floatPhrase(); launch(); setTimeout(launch, 260); });
-  btnCustom.addEventListener('click', () => {
-    const s = prompt('输入想飘的字（逗号或空格分开）：', WORDS.join('，'));
-    if (s && s.trim()) { const w = s.split(/[\s,，、]+/).filter(Boolean); if (w.length) { WORDS = w.slice(0, 24); textLayer.innerHTML = ''; for (let i = 0; i < 24; i++) floatPhrase(); } }
   });
 
   // ---------------- 倒数 / 归零切换 ----------------
