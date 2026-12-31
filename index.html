@@ -24,8 +24,8 @@
     font-weight:900;letter-spacing:.05em;
     background:linear-gradient(180deg,#fffbe0 0%,#ffe27a 26%,#ffb23e 52%,#ff5a4a 78%,#ff2d7a 100%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(2px 3px 0 rgba(150,8,40,.95)) drop-shadow(4px 6px 0 rgba(95,4,26,.9))
-           drop-shadow(0 0 20px rgba(255,140,60,.8)) drop-shadow(0 0 56px rgba(255,50,110,.5))}
+    filter:drop-shadow(1px 2px 0 rgba(150,8,40,.55)) drop-shadow(2px 4px 0 rgba(95,4,26,.4))
+           drop-shadow(0 0 18px rgba(255,140,60,.5)) drop-shadow(0 0 46px rgba(255,50,110,.3))}
   #tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#889;font-size:12px;
     opacity:.55;pointer-events:none;transition:opacity .8s}
 </style>
@@ -121,7 +121,7 @@
   }
 
   // 带祝福语的烟花：火星衰减调慢且统一，文字与火花同生同灭
-  const CARRY_DECAY = 0.0077;              // 1/0.0077 ≈ 130 帧 ≈ 2.17s
+  const CARRY_DECAY = 0.0050;              // 1/0.0050 = 200 帧 ≈ 3.33s，火星慢慢落，文字慢慢隐
   const CARRY_LIFE_MS = Math.round(1000 / (CARRY_DECAY * 60));
 
   function explode(x, y, hue, carry) {
@@ -219,29 +219,34 @@
     while (msg.offsetWidth > W - 20 && fs > 14) { fs -= 2; msg.style.fontSize = fs + 'px'; }
     const hw = msg.offsetWidth / 2;
     anchor.style.left = Math.min(Math.max(x, hw + 10), Math.max(hw + 10, W - hw - 10)) + 'px';
-    // 入场：逐字从屏幕深处 3D 翻出
-    const step = 38, enter = 520;
+    // 入场：逐字自下而上升起 + 淡入
+    const step = 46, enter = 780;
     chars.forEach((s, i) => {
       s.animate([
-        { opacity: 0, transform: 'translateZ(-360px) rotateY(-100deg) rotateX(26deg) scale(.55)' },
-        { opacity: 1, transform: 'translateZ(0) rotateY(0deg) rotateX(0deg) scale(1)' }
-      ], { duration: enter, delay: i * step, easing: 'cubic-bezier(.18,.86,.24,1.1)', fill: 'both' });
+        { opacity: 0, transform: 'translateY(46px) rotateX(-26deg) scale(.97)' },
+        { opacity: 1, transform: 'translateY(0px) rotateX(0deg) scale(1)' }
+      ], { duration: enter, delay: i * step, easing: 'cubic-bezier(.2,.82,.25,1)', fill: 'both' });
     });
-    // 轻度立体漂浮
+    // 若隐若现：整句轻微呼吸（透明度 0.40 ~ 0.74）
     const floatA = msg.animate([
-      { transform: 'rotateY(-5deg) rotateX(2deg) translateY(0px)' },
-      { transform: 'rotateY(5deg) rotateX(-2deg) translateY(-9px)' },
-      { transform: 'rotateY(-5deg) rotateX(2deg) translateY(0px)' }
-    ], { duration: 1700, iterations: Infinity, easing: 'ease-in-out' });
-    // 与火星同时熄灭：lifeMs（火星灭尽）之后文字同步退场
-    const fadeMs = 560;
-    const fadeAt = Math.max(enter + (chars.length - 1) * step + 120, lifeMs - fadeMs);
+      { opacity: 0.40, transform: 'translateY(3px) scale(.992)' },
+      { opacity: 0.74, transform: 'translateY(-5px) scale(1.006)' },
+      { opacity: 0.40, transform: 'translateY(3px) scale(.992)' }
+    ], { duration: 2200, iterations: Infinity, easing: 'ease-in-out' });
+    // 逐字错相微闪，别齐刷刷亮成一块
+    chars.forEach((s, i) => {
+      s.animate([
+        { opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }
+      ], { duration: 1500 + (i % 4) * 380, delay: enter + i * step, iterations: Infinity, easing: 'ease-in-out' });
+    });
+    // 渐隐：随火星将尽，慢慢上浮淡出
+    const fadeMs = 1000;
+    const fadeAt = Math.max(enter + (chars.length - 1) * step + 100, lifeMs - fadeMs);
     setTimeout(() => {
-      floatA.cancel();
-      const outA = msg.animate([
-        { opacity: 1, transform: 'translateZ(0) rotateY(0deg) scale(1)' },
-        { opacity: 0, transform: 'translateZ(260px) rotateY(30deg) scale(.86)' }
-      ], { duration: fadeMs, easing: 'ease-in', fill: 'forwards' });
+      const outA = anchor.animate([
+        { opacity: 1, transform: 'translate(-50%,-50%) translateY(0px)' },
+        { opacity: 0, transform: 'translate(-50%,-50%) translateY(-30px)' }
+      ], { duration: fadeMs, easing: 'ease-in-out', fill: 'forwards' });
       outA.onfinish = () => {
         anchor.remove();
         textBusy = false;
